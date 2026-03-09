@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web3 统一面板 · 主面板 + 合约操作 + 所有者查询</title>
+    <!-- 引入 ethers.js -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+    <!-- 引入外部 CSS -->
+    <link rel="stylesheet" href="home.css">
+    <!-- 引入外部 JS -->
+    <script src="home.js" defer></script>
+</head>
+<body>
+<div class="dashboard">
+    <!-- 公共头部（钱包控制 + 选项卡） -->
+    <div class="header-card">
+        <div class="wallet-row">
+            <div class="wallet-left">
+                <!-- 选项卡栏 -->
+                <div class="tab-bar">
+                    <button class="tab-btn active" data-tab="main">主面板</button>
+                    <button class="tab-btn" data-tab="contract">合约操作</button>
+                </div>
+                <!-- 连接钱包后显示的钱包名称徽章 -->
+                <span id="connectedWalletName" class="connected-wallet-badge" style="display: none;"></span>
+            </div>
+            <!-- 右侧钱包控制按钮组 -->
+            <div class="flex-row">
+                <button id="connectWalletBtn" class="button-primary">🔌 选择钱包</button>
+                <div id="accountDisplay" class="address-chip">
+                    未连接
+                    <span id="copyAddressIcon" class="copy-icon" style="display: none;" title="复制地址">📋</span>
+                </div>
+                <div id="networkDisplay" class="address-chip" style="background:#e4eef9;">⛓️ --</div>
+                <button id="disconnectBtn" class="disconnect-badge">✖ 断开</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主面板 -->
+    <div id="main-panel" class="tab-panel active">
+        <!-- 头部内容（后端地址、高级设置等） -->
+        <div class="header-card" style="margin-top: 0;">
+            <hr>
+            <!-- 后端接口地址 + 模拟模式 + 诊断链接 -->
+            <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;">
+                <div style="flex:3; min-width: 250px;">
+                    <label style="font-size:0.85rem; color:#4b5563;">🌐 后端接口地址</label>
+                    <input type="text" id="apiBaseInput" class="input-text" style="margin-bottom:0;" value="http://localhost:9000/api" placeholder="http://localhost:9000/api">
+                </div>
+                <div class="mock-toggle">
+                    <input type="checkbox" id="mockCheckbox"> 
+                    <label for="mockCheckbox">🧪 模拟模式</label>
+                </div>
+                <span id="diagnosticTrigger" class="diagnostic-link">🔍 网络诊断</span>
+            </div>
+
+            <!-- 高级设置折叠区域 -->
+            <details style="margin-top: 0.8rem;">
+                <summary>🔧 高级设置（RPC URL / 私钥）</summary>
+                <div class="row-2col" style="margin-top: 0.8rem;">
+                    <div class="col-2-3">
+                        <label style="font-size:0.85rem; color:#4b5563;">🔗 RPC URL（项目API KEY）</label>
+                        <input type="text" id="rpcUrlInput" class="input-text" style="margin-bottom:0;" value="" placeholder="https://sepolia.infura.io/v3/your-project-id">
+                    </div>
+                    <div class="col-1-3">
+                        <label style="font-size:0.85rem; color:#4b5563;">🔑 私钥（用于后端部署）</label>
+                        <input type="password" id="privateKeyInput" class="input-text" style="margin-bottom:0;" placeholder="填写则使用后端部署">
+                    </div>
+                </div>
+            </details>
+
+            <!-- 网络诊断面板 -->
+            <div id="diagnosticPanel" class="diagnostic-panel" style="display: none;">
+                <div style="font-weight:600; margin-bottom:0.5rem;">🛠️ 快速诊断</div>
+                <div id="diagnosticResult" class="result-box"></div>
+                <div style="margin-top:0.8rem; display:flex; gap:0.5rem;">
+                    <button id="pingTestBtn" class="button-outline" style="padding:0.3rem 1rem;">🏓 Ping测试</button>
+                    <button id="corsTestBtn" class="button-outline" style="padding:0.3rem 1rem;">🌐 CORS检测</button>
+                    <button id="closeDiagnosticBtn" style="margin-left:auto; background:none; border:none; cursor:pointer;">✕</button>
+                </div>
+            </div>
+
+            <!-- 合约数据输入区域 -->
+            <div class="contract-data-section">
+                <div style="font-weight:600; margin-bottom:0.8rem;">📜 合约数据</div>
+                <div class="contract-data-row">
+                    <div class="contract-data-col">
+                        <label style="font-size:0.85rem;">Bytecode（十六进制）</label>
+                        <textarea id="bytecodeInput" rows="4" class="input-text" placeholder="0x608060..."></textarea>
+                    </div>
+                    <div class="contract-data-col">
+                        <label style="font-size:0.85rem;">ABI（JSON数组）</label>
+                        <textarea id="abiInput" rows="4" class="input-text" placeholder='[{"type":"function","name":"store"...}]'></textarea>
+                    </div>
+                    <div class="contract-data-col">
+                        <label style="font-size:0.85rem;">构造参数（JSON数组）</label>
+                        <input type="text" id="argsInput" class="input-text" placeholder='["arg1","arg2"] 或留空'>
+                        <div class="file-buttons">
+                            <button id="loadBytecodeFileBtn" class="button-outline" style="padding:0.3rem 0.8rem;">📎 加载Bytecode文件</button>
+                            <button id="loadAbiFileBtn" class="button-outline" style="padding:0.3rem 0.8rem;">📎 加载ABI文件</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <p style="font-size:0.8rem; color:#6f7c8f; margin-top:0.5rem;">
+                * 若填写私钥，部署合约时将使用后端接口（需后端支持）；否则使用已连接的钱包直接部署。<br>
+                模拟模式始终返回模拟结果。
+            </p>
+        </div>
+
+        <!-- 主面板功能网格 -->
+        <div class="grid-panels">
+            <!-- 查询余额 -->
+            <div class="panel">
+                <h2>💰 查询余额 <span class="badge">RPC URL或当前钱包（后端）</span></h2>
+                <input type="text" id="balanceAddressInput" class="input-text" placeholder="0x... 默认当前钱包">
+                <button id="queryBalanceBtn" class="button-primary" disabled>🔍 查询余额</button>
+                <div id="balanceResult" class="result-box">余额将显示在这里</div>
+            </div>
+            <!-- 部署合约 -->
+            <div class="panel">
+                <h2>⚙️ 部署合约 <span class="badge">钱包或后端</span></h2>
+                <p style="font-size:0.8rem; color:#5f6c80;">已连接的钱包或使用私钥（后端）</p>
+                <button id="deployBtn" class="button-primary" disabled>📦 部署</button>
+                <div id="deployResult" class="result-box">部署结果</div>
+            </div>
+            <!-- 文件上链（中心化存储） -->
+            <div class="panel">
+                <h2>📎 文件上链（中心化存储） <span class="badge">需后端支持</span></h2>
+                <p style="font-size:0.8rem; color:#5f6c80; margin-bottom:0.5rem;">上传文件到后端，使用RPC URL / 私钥签名</p>
+                <input type="file" id="fileInput" class="input-file">
+                <button id="uploadBtn" class="button-primary" disabled>⬆️ 上传</button>
+                <div id="uploadResult" class="result-box">等待上传...</div>
+            </div>
+        </div>
+
+        <!-- 交易明细 -->
+        <div class="full-width-panel panel">
+            <h2>📋 交易明细 <span class="badge">通过交易哈希查询</span></h2>
+            <div class="detail-search">
+                <input type="text" id="txHashInput" class="input-text" placeholder="输入交易哈希查询详情" style="margin-bottom:0;">
+                <button id="queryTxDetailBtn" class="button-outline" disabled>🔍 查询</button>
+            </div>
+            <div id="transactionsContainer" class="result-box">暂无交易数据</div>
+            <p style="font-size:0.8rem; color:#6f7c8f; margin-top:0.5rem;">
+                * 查询交易详情需后端支持 GET /transaction/{hash}
+            </p>
+        </div>
+    </div>
+
+    <!-- 合约操作面板 -->
+    <div id="contract-panel" class="tab-panel contract-panel">
+        <!-- 头部：合约地址输入 + 常用地址管理 -->
+        <div class="header-card" style="margin-top: 0;">
+            <hr>
+            <div style="margin-top: 0.5rem;">
+                <label style="font-size:0.85rem; color:#4b5563;">📌 合约地址</label>
+                <input type="text" id="contractAddressInput" class="input-text" placeholder="0x..." value="0x5ce218133c3b81443ea553609c009ebf45ad82fc">
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center; margin-top: 0.3rem;">
+                <select id="savedContractsSelect" class="input-text" style="flex: 1; margin-bottom:0;">
+                    <option value="">-- 选择保存的合约地址 --</option>
+                </select>
+                <button id="saveContractBtn" class="button-outline" style="padding:0.3rem 0.8rem;">💾 保存</button>
+                <button id="deleteContractBtn" class="button-outline" style="padding:0.3rem 0.8rem;">🗑️ 删除</button>
+            </div>
+        </div>
+
+        <!-- 合约操作功能网格 -->
+        <div class="grid-panels contract-grid">
+            <!-- 上传文件存证 -->
+            <div class="panel">
+                <h2>📤 上传文件存证</h2>
+                <input type="file" id="contractFileInput" class="input-file">
+                <button id="contractUploadBtn" class="button-primary" disabled>📎 上传存证</button>
+                <div id="contractUploadResult" class="result-box">等待上传...</div>
+            </div>
+            <!-- 查询文件信息 -->
+            <div class="panel">
+                <h2>🔍 查询文件信息</h2>
+                <input type="text" id="contractFileHashInput" class="input-text" placeholder="输入文件哈希 (0x...)">
+                <button id="contractQueryBtn" class="button-primary" disabled>🔍 查询</button>
+                <div id="contractQueryResult" class="result-box">文件信息将显示在这里</div>
+            </div>
+        </div>
+
+        <div class="grid-panels contract-grid">
+            <!-- 转移所有权 -->
+            <div class="panel">
+                <h2>🔄 转移所有权</h2>
+                <input type="text" id="transferFileHashInput" class="input-text" placeholder="文件哈希 (0x...)">
+                <input type="text" id="newOwnerInput" class="input-text" placeholder="新所有者地址 (0x...)">
+                <button id="transferBtn" class="button-primary" disabled>✈️ 转移</button>
+                <div id="transferResult" class="result-box">结果将显示在这里</div>
+            </div>
+            <!-- 文件查询（按上传者/所有者） -->
+            <div class="panel">
+                <h2>📋 文件查询</h2>
+                <div style="margin-bottom: 0.5rem;">
+                    <input type="text" id="userAddressInput" class="input-text" placeholder="用户地址 (默认当前)">
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button id="getUserFilesBtn" class="button-primary" style="flex: 1;" disabled>🔍 按上传者</button>
+                    <button id="getOwnedFilesBtn" class="button-outline" style="flex: 1;" disabled>📦 按所有者</button>
+                    <button id="refreshUserFilesBtn" class="button-outline" style="width: 50px;" disabled title="刷新">🔄</button>
+                </div>
+                <div id="userFilesResult" class="result-box">文件哈希列表将显示在这里</div>
+            </div>
+        </div>
+
+        <!-- Etherscan 交易历史查询 -->
+        <div class="full-width-panel panel">
+            <h2>📜 合约交易历史（Etherscan）</h2>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.8rem;">
+                <select id="etherscanNetworkSelect" class="input-text" style="width: 120px;">
+                    <option value="api">主网</option>
+                    <option value="api-sepolia" selected>Sepolia</option>
+                    <option value="api-goerli">Goerli</option>
+                </select>
+                <input type="text" id="etherscanApiKey" class="input-text" style="flex:2;" placeholder="Etherscan API Key (必填)">
+                <button id="fetchContractTxsBtn" class="button-primary">🔍 加载交易历史</button>
+            </div>
+            <div id="contractTxsResult" class="result-box" style="max-height: 400px; overflow: auto;">
+                <p style="color:#6b7280;">点击按钮加载交易列表</p>
+            </div>
+            <div id="txPagination" style="display: flex; justify-content: space-between; margin-top: 0.5rem;">
+                <button id="prevPageBtn" class="button-outline" style="display: none;">上一页</button>
+                <span id="pageInfo"></span>
+                <button id="nextPageBtn" class="button-outline" style="display: none;">下一页</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer-note">⚡ 统一面板 · 共享钱包连接 · 切换选项卡数据保持</div>
+</div>
+
+<!-- 钱包选择模态框 -->
+<div id="walletSelectorModal" class="wallet-selector-modal" style="display: none;">
+    <div class="wallet-selector-content">
+        <div class="wallet-selector-title">选择要连接的钱包</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <span id="walletCount" style="font-size:0.9rem; color:#6b7280;">检测中...</span>
+            <button id="refreshWalletsBtn" class="button-outline" style="padding:0.3rem 1rem;">🔄 刷新</button>
+        </div>
+        <div id="walletList"></div>
+        <div class="close-modal" id="closeModalBtn">取消</div>
+    </div>
+</div>
+</body>
+</html>

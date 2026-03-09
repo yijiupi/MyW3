@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web3 管理面板 · 多钱包支持 + 中心化文件</title>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+    <script src="app.js" defer></script>
+    <style>
+        /* ========== 全局样式 ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background: #f3f4f6;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+            display: flex;
+            justify-content: center;
+        }
+        .dashboard {
+            max-width: 1280px;
+            width: 100%;
+        }
+        /* 导航栏样式 */
+        .nav-bar {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            background: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 3rem;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            border: 1px solid #e9eef2;
+        }
+        .nav-item {
+            padding: 0.5rem 1.2rem;
+            border-radius: 2rem;
+            font-weight: 500;
+            color: #4b5563;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .nav-item:hover {
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+        .nav-item.active {
+            background: #1e293b;
+            color: white;
+        }
+        .header-card {
+            background: white;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05), 0 8px 10px -6px rgba(0,0,0,0.02);
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+        .grid-panels {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .full-width-panel {
+            grid-column: 1 / -1;
+            margin-bottom: 0;
+        }
+        .panel {
+            background: white;
+            border-radius: 1.2rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02), 0 2px 4px -2px rgba(0,0,0,0.05);
+            border: 1px solid #f0f0f0;
+            display: flex;
+            flex-direction: column;
+        }
+        .full-width-panel .result-box {
+            max-height: 400px;
+            min-height: 200px;
+        }
+        h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1.25rem;
+            color: #111827;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            border-bottom: 2px solid #f0f4fa;
+            padding-bottom: 0.6rem;
+        }
+        .badge {
+            background: #eef2ff;
+            color: #384b6d;
+            font-size: 0.7rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+        }
+        .button-primary {
+            background: #1e293b;
+            color: white;
+            border: none;
+            padding: 0.6rem 1.5rem;
+            border-radius: 40px;
+            font-weight: 500;
+            cursor: pointer;
+            border: 1px solid #2d3a4f;
+        }
+        .button-primary:hover:not(:disabled) {
+            background: #0f172a;
+        }
+        .button-primary:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .button-outline {
+            background: white;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+            border-radius: 40px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .button-outline:hover:not(:disabled) {
+            background: #f8fafc;
+        }
+        .input-text, .input-file, textarea {
+            width: 100%;
+            padding: 0.7rem 1rem;
+            border: 1px solid #d1d9e6;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            margin-bottom: 0.8rem;
+            background: #fafcfc;
+            resize: vertical;
+        }
+        .input-text:focus, textarea:focus {
+            outline: none;
+            border-color: #64748b;
+        }
+        .result-box {
+            background: #f8fafc;
+            border-radius: 20px;
+            padding: 0.8rem 1rem;
+            font-size: 0.85rem;
+            border: 1px solid #e2e8f0;
+            color: #1e293b;
+            margin-top: 0.8rem;
+            overflow: auto;
+            word-break: break-word;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+        .error-detail {
+            background: #fee2e2;
+            border: 1px solid #ef4444;
+            color: #b91c1c;
+            padding: 0.5rem;
+            border-radius: 10px;
+            margin-top: 0.5rem;
+            font-size: 0.8rem;
+        }
+        .diagnostic-panel {
+            background: #f1f5f9;
+            border: 1px dashed #64748b;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-top: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .address-chip {
+            background: #e6edf8;
+            padding: 0.25rem 0.8rem;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-family: monospace;
+            color: #022c5a;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .copy-icon {
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: #4b5563;
+            transition: color 0.2s;
+        }
+        .copy-icon:hover {
+            color: #1e293b;
+        }
+        .flex-row {
+            display: flex;
+            gap: 0.6rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .mock-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            color: #475569;
+        }
+        hr {
+            margin: 1rem 0;
+            border: 0;
+            border-top: 1px solid #e9eef2;
+        }
+        .footer-note {
+            text-align: center;
+            color: #7e8b9d;
+            font-size: 0.8rem;
+            margin-top: 2rem;
+        }
+        .wallet-selector-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .wallet-selector-content {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 2rem;
+            max-width: 400px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .wallet-selector-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+        }
+        .wallet-option {
+            display: flex;
+            align-items: center;
+            padding: 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            margin-bottom: 0.8rem;
+            cursor: pointer;
+        }
+        .wallet-option:hover {
+            border-color: #1e293b;
+            background: #f8fafc;
+        }
+        .wallet-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            margin-right: 1rem;
+            background: #eef2ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        .wallet-info {
+            flex: 1;
+        }
+        .wallet-name {
+            font-weight: 600;
+        }
+        .wallet-installed {
+            font-size: 0.8rem;
+            color: #10b981;
+        }
+        .close-modal {
+            margin-top: 1rem;
+            text-align: center;
+            color: #6b7280;
+            cursor: pointer;
+        }
+        .connected-wallet-badge {
+            background: #10b981;
+            color: white;
+            padding: 0.2rem 0.8rem;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            margin-left: 0.5rem;
+        }
+        .diagnostic-link {
+            color: #2563eb;
+            text-decoration: underline;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        .row-2col {
+            display: flex;
+            gap: 1rem;
+            margin-top: 0.8rem;
+        }
+        .col-2-3 {
+            flex: 2;
+        }
+        .col-1-3 {
+            flex: 1;
+        }
+        .contract-data-section {
+            margin-top: 1rem;
+            border-top: 1px solid #e9eef2;
+            padding-top: 1rem;
+        }
+        .contract-data-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        .contract-data-col {
+            flex: 1 1 200px;
+        }
+        .file-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.3rem;
+        }
+        .detail-search {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.8rem;
+            align-items: center;
+        }
+        .detail-search .input-text {
+            flex: 1;
+            height: 42px;
+            line-height: normal;
+            margin-bottom: 0;
+        }
+        .detail-search .button-outline {
+            min-width: 80px;
+            height: 42px;
+            padding: 0 1rem;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            border-radius: 40px;
+        }
+        /* 高级设置折叠区域样式 */
+        details {
+            border: 1px solid #e2e8f0;
+            border-radius: 30px;
+            padding: 0.5rem 1rem;
+            background: #fafcfc;
+        }
+        summary {
+            cursor: pointer;
+            color: #4b5563;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        summary:hover {
+            color: #1e293b;
+        }
+        .disconnect-badge {
+            background: #ef4444;
+            color: white;
+            padding: 0.2rem 0.8rem;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .disconnect-badge:hover {
+            background: #b91c1c;
+        }
+
+        /* ===== 头部靠右关键样式 ===== */
+        .wallet-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .wallet-row > div:first-child {
+            flex: 1 1 auto; /* 占据剩余空间 */
+        }
+        .wallet-row > .flex-row {
+            margin-left: auto; /* 强制靠右 */
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <!-- 导航栏 -->
+    <div class="nav-bar">
+        <a href="index.html" class="nav-item active">主面板</a>
+        <a href="contract.html" class="nav-item">合约操作</a>
+    </div>
+
+    <!-- 头部 -->
+    <div class="header-card">
+        <div class="wallet-row">
+            <div>
+                <span style="font-weight: 600; font-size: 1.4rem;">🔗 合约工具</span>
+                <span class="badge">多钱包支持 + 中心化文件</span>
+                <span id="connectedWalletName" class="connected-wallet-badge" style="display: none;"></span>
+            </div>
+            <div class="flex-row">
+                <button id="connectWalletBtn" class="button-primary">🔌 选择钱包</button>
+                <div id="accountDisplay" class="address-chip">
+                    未连接
+                    <span id="copyAddressIcon" class="copy-icon" style="display: none;" title="复制地址">📋</span>
+                </div>
+                <div id="networkDisplay" class="address-chip" style="background:#e4eef9;">⛓️ --</div>
+                <button id="disconnectBtn" class="disconnect-badge">✖ 断开</button>
+            </div>
+        </div>
+        <hr>
+
+        <!-- 第一行：后端接口地址 + 模拟模式 + 诊断链接 -->
+        <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;">
+            <div style="flex:3; min-width: 250px;">
+                <label style="font-size:0.85rem; color:#4b5563;">🌐 后端接口地址</label>
+                <input type="text" id="apiBaseInput" class="input-text" style="margin-bottom:0;" value="http://localhost:9000/api" placeholder="http://localhost:9000/api">
+            </div>
+            <div class="mock-toggle">
+                <input type="checkbox" id="mockCheckbox"> 
+                <label for="mockCheckbox">🧪 模拟模式</label>
+            </div>
+            <span id="diagnosticTrigger" class="diagnostic-link">🔍 网络诊断</span>
+        </div>
+
+        <!-- 高级设置（RPC URL 和私钥）折叠区域 -->
+        <details style="margin-top: 0.8rem;">
+            <summary>🔧 高级设置（RPC URL / 私钥）</summary>
+            <div class="row-2col" style="margin-top: 0.8rem;">
+                <div class="col-2-3">
+                    <label style="font-size:0.85rem; color:#4b5563;">🔗 RPC URL（项目API KEY）</label>
+                    <input type="text" id="rpcUrlInput" class="input-text" style="margin-bottom:0;" value="" placeholder="https://sepolia.infura.io/v3/your-project-id">
+                </div>
+                <div class="col-1-3">
+                    <label style="font-size:0.85rem; color:#4b5563;">🔑 私钥（用于后端部署）</label>
+                    <input type="password" id="privateKeyInput" class="input-text" style="margin-bottom:0;" placeholder="填写则使用后端部署">
+                </div>
+            </div>
+        </details>
+
+        <!-- 网络诊断面板 -->
+        <div id="diagnosticPanel" class="diagnostic-panel" style="display: none;">
+            <div style="font-weight:600; margin-bottom:0.5rem;">🛠️ 快速诊断</div>
+            <div id="diagnosticResult" class="result-box"></div>
+            <div style="margin-top:0.8rem; display:flex; gap:0.5rem;">
+                <button id="pingTestBtn" class="button-outline" style="padding:0.3rem 1rem;">🏓 Ping测试</button>
+                <button id="corsTestBtn" class="button-outline" style="padding:0.3rem 1rem;">🌐 CORS检测</button>
+                <button id="closeDiagnosticBtn" style="margin-left:auto; background:none; border:none; cursor:pointer;">✕</button>
+            </div>
+        </div>
+
+        <!-- 合约数据输入区域 -->
+        <div class="contract-data-section">
+            <div style="font-weight:600; margin-bottom:0.8rem;">📜 合约数据</div>
+            <div class="contract-data-row">
+                <div class="contract-data-col">
+                    <label style="font-size:0.85rem;">Bytecode（十六进制）</label>
+                    <textarea id="bytecodeInput" rows="4" class="input-text" placeholder="0x608060..."></textarea>
+                </div>
+                <div class="contract-data-col">
+                    <label style="font-size:0.85rem;">ABI（JSON数组）</label>
+                    <textarea id="abiInput" rows="4" class="input-text" placeholder='[{"type":"function","name":"store"...}]'></textarea>
+                </div>
+                <div class="contract-data-col">
+                    <label style="font-size:0.85rem;">构造参数（JSON数组）</label>
+                    <input type="text" id="argsInput" class="input-text" placeholder='["arg1","arg2"] 或留空'>
+                    <div class="file-buttons">
+                        <button id="loadBytecodeFileBtn" class="button-outline" style="padding:0.3rem 0.8rem;">📎 加载Bytecode文件</button>
+                        <button id="loadAbiFileBtn" class="button-outline" style="padding:0.3rem 0.8rem;">📎 加载ABI文件</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <p style="font-size:0.8rem; color:#6f7c8f; margin-top:0.5rem;">
+            * 若填写私钥，部署合约时将使用后端接口（需后端支持）；否则使用已连接的钱包直接部署。<br>
+            模拟模式始终返回模拟结果。
+        </p>
+    </div>
+
+    <!-- 功能面板 - 三列布局 -->
+    <div class="grid-panels">
+        <!-- 查询余额 -->
+        <div class="panel">
+            <h2>💰 查询余额 <span class="badge">RPC URL或当前钱包（后端）</span></h2>
+            <input type="text" id="balanceAddressInput" class="input-text" placeholder="0x... 默认当前钱包">
+            <button id="queryBalanceBtn" class="button-primary" disabled>🔍 查询余额</button>
+            <div id="balanceResult" class="result-box">余额将显示在这里</div>
+        </div>
+        <!-- 部署合约 -->
+        <div class="panel">
+            <h2>⚙️ 部署合约 <span class="badge">钱包或后端</span></h2>
+            <p style="font-size:0.8rem; color:#5f6c80;">已连接的钱包或使用私钥（后端）</p>
+            <button id="deployBtn" class="button-primary" disabled>📦 部署</button>
+            <div id="deployResult" class="result-box">部署结果</div>
+        </div>
+        <!-- 文件上链（中心化存储） -->
+        <div class="panel">
+            <h2>📎 文件上链（中心化存储） <span class="badge">需后端支持</span></h2>
+            <p style="font-size:0.8rem; color:#5f6c80; margin-bottom:0.5rem;">上传文件到后端，使用RPC URL / 私钥签名</p>
+            <input type="file" id="fileInput" class="input-file">
+            <button id="uploadBtn" class="button-primary" disabled>⬆️ 上传</button>
+            <div id="uploadResult" class="result-box">等待上传...</div>
+        </div>
+    </div>
+
+    <!-- 交易明细 - 占据整行 -->
+    <div class="full-width-panel panel">
+        <h2>📋 交易明细 <span class="badge">通过交易哈希查询</span></h2>
+        <div class="detail-search">
+            <input type="text" id="txHashInput" class="input-text" placeholder="输入交易哈希查询详情" style="margin-bottom:0;">
+            <button id="queryTxDetailBtn" class="button-outline" disabled>🔍 查询</button>
+        </div>
+        <div id="transactionsContainer" class="result-box">暂无交易数据</div>
+        <p style="font-size:0.8rem; color:#6f7c8f; margin-top:0.5rem;">
+            * 查询交易详情需后端支持 GET /transaction/{hash}
+        </p>
+    </div>
+
+    <div class="footer-note">⚡ 前端连接多钱包 · 支持合约交互</div>
+</div>
+
+<!-- 钱包选择模态框 -->
+<div id="walletSelectorModal" class="wallet-selector-modal" style="display: none;">
+    <div class="wallet-selector-content">
+        <div class="wallet-selector-title">选择要连接的钱包</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <span id="walletCount" style="font-size:0.9rem; color:#6b7280;">检测中...</span>
+            <button id="refreshWalletsBtn" class="button-outline" style="padding:0.3rem 1rem;">🔄 刷新</button>
+        </div>
+        <div id="walletList"></div>
+        <div class="close-modal" id="closeModalBtn">取消</div>
+    </div>
+</div>
+</body>
+</html>
