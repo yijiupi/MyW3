@@ -1,0 +1,39 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-349ecbb662651cee3998769b848c7fe3536132a5",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "userSourceNameMap": {
+    "contracts/FileStorage.sol": "project/contracts/FileStorage.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/FileStorage.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.0;\r\n\r\n/**\r\n * @title FileStorage\r\n * @dev 文件存证合约，支持上传文件哈希、文件名，记录上传者、时间戳，并可转移所有权\r\n */\r\ncontract FileStorage {\r\n    // 文件记录结构体\r\n    struct FileRecord {\r\n        bytes32 fileHash;   // 文件的唯一哈希（如 SHA-256）\r\n        string fileName;    // 文件名或扩展名\r\n        address uploader;   // 原始上传者地址\r\n        uint256 timestamp;  // 上传时间戳（秒）\r\n        address owner;      // 当前所有者（可转让）\r\n    }\r\n\r\n    // 通过文件哈希映射到文件记录\r\n    mapping(bytes32 => FileRecord) public files;\r\n\r\n    // 按上传者地址存储其上传的所有文件哈希（方便查询）\r\n    mapping(address => bytes32[]) private userUploads;\r\n\r\n    // 事件：文件上传成功\r\n    event FileUploaded(\r\n        bytes32 indexed fileHash,\r\n        address indexed uploader,\r\n        address contractAddress,\r\n        uint256 timestamp,\r\n        string fileName\r\n    );\r\n\r\n    // 事件：文件所有权转移\r\n    event OwnershipTransferred(bytes32 indexed fileHash, address indexed previousOwner, address indexed newOwner);\r\n\r\n    // 修饰符：检查文件是否存在\r\n    modifier fileExists(bytes32 _fileHash) {\r\n        require(files[_fileHash].uploader != address(0), unicode\"文件不存在\");\r\n        _;\r\n    }\r\n\r\n    // 修饰符：仅限文件所有者调用\r\n    modifier onlyOwner(bytes32 _fileHash) {\r\n        require(files[_fileHash].owner == msg.sender, unicode\"仅限所有者操作\");\r\n        _;\r\n    }\r\n\r\n    /**\r\n     * @dev 上传文件存证\r\n     * @param _fileHash 文件的唯一哈希（如 keccak256 或 SHA-256）\r\n     * @param _fileName 文件名或扩展名（如 \"document.pdf\"）\r\n     */\r\n    function uploadFile(bytes32 _fileHash, string memory _fileName) public {\r\n        require(files[_fileHash].uploader == address(0), unicode\"文件哈希已存在\");\r\n\r\n        FileRecord storage record = files[_fileHash];\r\n        record.fileHash = _fileHash;\r\n        record.fileName = _fileName;\r\n        record.uploader = msg.sender;\r\n        record.timestamp = block.timestamp;\r\n        record.owner = msg.sender;\r\n\r\n        userUploads[msg.sender].push(_fileHash);\r\n\r\n        emit FileUploaded(_fileHash, msg.sender, address(this), block.timestamp, _fileName);\r\n    }\r\n\r\n    /**\r\n     * @dev 获取文件信息\r\n     * @param _fileHash 文件哈希\r\n     * @return 文件记录结构体\r\n     */\r\n    function getFileInfo(bytes32 _fileHash) public view fileExists(_fileHash) returns (FileRecord memory) {\r\n        return files[_fileHash];\r\n    }\r\n\r\n    /**\r\n     * @dev 转移文件所有权\r\n     * @param _fileHash 文件哈希\r\n     * @param _newOwner 新所有者地址\r\n     */\r\n    function transferOwnership(bytes32 _fileHash, address _newOwner) public fileExists(_fileHash) onlyOwner(_fileHash) {\r\n        require(_newOwner != address(0), unicode\"新所有者地址无效\");\r\n\r\n        address previousOwner = files[_fileHash].owner;\r\n        files[_fileHash].owner = _newOwner;\r\n\r\n        emit OwnershipTransferred(_fileHash, previousOwner, _newOwner);\r\n    }\r\n\r\n    /**\r\n     * @dev 查询指定用户上传的所有文件哈希\r\n     * @param _user 用户地址\r\n     * @return 文件哈希数组\r\n     */\r\n    function getUserFiles(address _user) public view returns (bytes32[] memory) {\r\n        return userUploads[_user];\r\n    }\r\n\r\n    /**\r\n     * @dev 查询合约部署者（可用于验证）\r\n     */\r\n    function getContractAddress() public view returns (address) {\r\n        return address(this);\r\n    }\r\n}"
+      }
+    }
+  }
+}
